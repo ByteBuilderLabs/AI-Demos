@@ -1,0 +1,19 @@
+# Prometheus evaluates these rules and shows them on http://localhost:9090/alerts.
+# It does not notify anyone by itself: connect Alertmanager (Slack, email, on-call) for that.
+groups:
+  - name: agent
+    rules:
+      # Made for short-lived scripts, where every run is a new process with its own counter.
+      # In a long-running service this counter never goes back to 0, so the alert would keep firing. Use this there:
+      #   sum by (node) ((max_over_time(agent_node_errors_total[10m]) - (agent_node_errors_total offset 10m)) or max_over_time(agent_node_errors_total[10m])) > 0
+      - alert: AgentNodeFailed
+        expr: sum by (node) (max_over_time(agent_node_errors_total[10m])) > 0
+        annotations:
+          summary: "Node {{ $labels.node }} failed in the last 10 minutes"
+
+      # No data is not good news: the agent, the collector or the scrape is down.
+      - alert: AgentWentSilent
+        expr: absent(agent_node_invocations_total)
+        for: 1m
+        annotations:
+          summary: "No agent metrics for 1 minute"

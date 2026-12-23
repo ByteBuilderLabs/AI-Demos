@@ -1,8 +1,10 @@
 import time
+import uuid
 from langfuse import get_client, observe
 from opentelemetry import metrics
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from dotenv import load_dotenv
 
@@ -12,7 +14,8 @@ langfuse = get_client()
 
 exporter = OTLPMetricExporter()
 reader = PeriodicExportingMetricReader(exporter, export_interval_millis=5000)
-provider = MeterProvider(metric_readers=[reader])
+resource = Resource.create({"service.name": "langgraph-agent", "service.instance.id": str(uuid.uuid4())})
+provider = MeterProvider(resource=resource, metric_readers=[reader])
 metrics.set_meter_provider(provider)
 meter = metrics.get_meter("langgraph-agent")
 
@@ -27,13 +30,13 @@ def observe_node(node_name: str):
         def wrapper(state):
             start = time.time()
             try:
-                result = func(state)
-                duration = (time.time() - start) * 1000
-                node_counter.add(1, {"node": node_name})
-                latency_histogram.record(duration, {"node": node_name})
-                return result
+                return func(state)
             except Exception as e:
                 error_counter.add(1, {"node": node_name, "error": type(e).__name__})
                 raise
+            finally:
+                duration = (time.time() - start) * 1000
+                node_counter.add(1, {"node": node_name})
+                latency_histogram.record(duration, {"node": node_name})
         return wrapper
     return decorator

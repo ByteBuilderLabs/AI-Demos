@@ -8,7 +8,7 @@
   "panels": [
     {
       "title": "Total Node Invocations",
-      "description": "Cumulative invocations per agent node",
+      "description": "Calls per agent node in the last 10 minutes, failed ones included",
       "type": "stat",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus" },
@@ -27,15 +27,17 @@
       },
       "targets": [
         {
-          "expr": "agent_node_invocations_total",
+          "expr": "sum by (node) (max_over_time(agent_node_invocations_total[10m]))",
           "legendFormat": "{{ node }}",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ]
     },
     {
       "title": "Node Errors",
-      "description": "Error count per node",
+      "description": "Errors per node in the last 10 minutes. 0 only if there were calls, otherwise NO DATA",
       "type": "stat",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus" },
@@ -51,7 +53,10 @@
             ]
           },
           "unit": "short",
-          "noValue": "0 — All clear"
+          "noValue": "NO DATA",
+          "mappings": [
+            { "type": "special", "options": { "match": "null+nan", "result": { "text": "NO DATA", "color": "purple", "index": 0 } } }
+          ]
         },
         "overrides": []
       },
@@ -63,9 +68,11 @@
       },
       "targets": [
         {
-          "expr": "agent_node_errors_total",
-          "legendFormat": "{{ node }} — {{ error }}",
-          "refId": "A"
+          "expr": "sum by (node) (max_over_time(agent_node_errors_total[10m])) or 0 * sum by (node) (max_over_time(agent_node_invocations_total[10m]))",
+          "legendFormat": "{{ node }}",
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ]
     },
@@ -91,9 +98,11 @@
       },
       "targets": [
         {
-          "expr": "agent_node_duration_ms_sum / agent_node_duration_ms_count",
+          "expr": "sum by (node) (max_over_time(agent_node_duration_ms_sum[10m])) / sum by (node) (max_over_time(agent_node_duration_ms_count[10m]))",
           "legendFormat": "{{ node }}",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ]
     },
@@ -130,15 +139,15 @@
       },
       "targets": [
         {
-          "expr": "agent_node_duration_ms_sum / agent_node_duration_ms_count",
+          "expr": "sum by (node) (max_over_time(agent_node_duration_ms_sum[10m])) / sum by (node) (max_over_time(agent_node_duration_ms_count[10m]))",
           "legendFormat": "{{ node }}",
           "refId": "A"
         }
       ]
     },
     {
-      "title": "Alert: High Error Rate",
-      "description": "Fires when any node exceeds 3 errors",
+      "title": "Firing Alerts",
+      "description": "Alerts from alerts.yml that are firing in Prometheus right now",
       "type": "stat",
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 16 },
       "datasource": { "type": "prometheus" },
@@ -149,11 +158,14 @@
             "mode": "absolute",
             "steps": [
               { "color": "#73BF69", "value": null },
-              { "color": "#F2495C", "value": 3 }
+              { "color": "#F2495C", "value": 1 }
             ]
           },
           "unit": "short",
-          "noValue": "0 — All clear"
+          "noValue": "NO DATA",
+          "mappings": [
+            { "type": "special", "options": { "match": "null+nan", "result": { "text": "NO DATA", "color": "purple", "index": 0 } } }
+          ]
         },
         "overrides": []
       },
@@ -165,9 +177,11 @@
       },
       "targets": [
         {
-          "expr": "agent_node_errors_total",
-          "legendFormat": "{{ node }}",
-          "refId": "A"
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or 0 * sum(max_over_time(agent_node_invocations_total[10m]))",
+          "legendFormat": "firing",
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ]
     }
