@@ -5,7 +5,7 @@ from observability import observe_node, langfuse
 from typing import TypedDict
 
 langfuse_handler = CallbackHandler()
-llm = ChatOpenAI(model="gpt-4o-mini")
+llm = ChatOpenAI(model="gpt-6-luna")
 
 class AgentState(TypedDict):
     query: str
